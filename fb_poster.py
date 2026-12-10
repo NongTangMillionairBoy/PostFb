@@ -5,10 +5,9 @@ import os
 from playwright.sync_api import sync_playwright
 
 # ==========================================
-# แก้ไขข้อมูลของคุณเฉพาะในกรอบนี้เท่านั้น
+# ข้อมูลของคุณ (ใส่ครบแล้ว)
 # ==========================================
 
-# 1. ใส่ลิงก์กลุ่ม Facebook ที่ต้องการโพสต์
 GROUP_URLS = [
     "https://www.facebook.com/groups/621450605698751",
     "https://www.facebook.com/groups/238301987376347",
@@ -29,17 +28,12 @@ GROUP_URLS = [
     "https://www.facebook.com/groups/903924907507372",
 ]
 
-# 2. ใส่ข้อความที่จะโพสต์
 POST_MESSAGE = """ลิ้งค์หน้าโปรไฟล์หรือแสกน Qr เลยนะครับ"""
-
-# 3. ใส่ชื่อไฟล์รูปภาพ 2 รูปที่อัปโหลดขึ้น GitHub (แก้ไขจุดผิดให้แล้ว)
 IMAGE_FILES = ["pic1.jpg", "pic2.jpg"]
-
-# จำนวนกลุ่มที่จะสุ่มโพสต์ในแต่ละรอบ (แนะนำ 4-5 กลุ่ม เพื่อป้องกันบัญชีโดนแบน)
 POSTS_PER_RUN = 10
 
 # ==========================================
-# ส่วนการทำงานของบอท (ไม่ต้องแก้ไข)
+# ส่วนการทำงานของบอท
 # ==========================================
 
 def load_cookies(context, cookie_file="cookies.json"):
@@ -51,7 +45,6 @@ def load_cookies(context, cookie_file="cookies.json"):
         context.add_cookies(cookies)
 
 def post_to_groups():
-    # สุ่มเลือกกลุ่มจากรายการทั้งหมดตามจำนวน POSTS_PER_RUN
     target_groups = random.sample(GROUP_URLS, min(POSTS_PER_RUN, len(GROUP_URLS)))
 
     with sync_playwright() as p:
@@ -64,19 +57,26 @@ def post_to_groups():
         load_cookies(context)
         page = context.new_page()
 
-        for url in target_groups:
+        for idx, url in enumerate(target_groups, 1):
             try:
-                print(f"กำลังเข้าไปที่กลุ่ม: {url}")
-                page.goto(url, wait_until="networkidle", timeout=60000)
-                time.sleep(random.uniform(4, 7))
+                print(f"[{idx}/{len(target_groups)}] กำลังเข้าไปที่กลุ่ม: {url}", flush=True)
+                page.goto(url, wait_until="domcontentloaded", timeout=60000)
+                time.sleep(random.uniform(5, 8))
 
-                # คลิกช่อง "เขียนอะไรบางอย่าง..."
-                post_box = page.locator("span:has-text('เขียนอะไรบางอย่าง'), span:has-text('Write something')").first
-                post_box.click()
+                # คลิกช่อง "เขียนอะไรบางอย่าง..." (รองรับทั้งไทยและอังกฤษหลายรูปแบบ)
+                post_box = page.locator(
+                    "span:has-text('เขียนอะไรบางอย่าง'), "
+                    "span:has-text('Write something'), "
+                    "span:has-text('คุณกำลังคิดอะไรอยู่'), "
+                    "span:has-text('What\\'s on your mind'), "
+                    "span:has-text('สร้างโพสต์สาธารณะ'), "
+                    "span:has-text('Create a public post')"
+                ).first
+                post_box.click(timeout=15000)
                 time.sleep(random.uniform(3, 5))
 
                 # พิมพ์ข้อความ
-                page.keyboard.type(POST_MESSAGE, delay=random.randint(50, 120))
+                page.keyboard.type(POST_MESSAGE, delay=random.randint(50, 100))
                 time.sleep(random.uniform(2, 4))
 
                 # อัปโหลดรูปภาพทั้ง 2 รูปพร้อมกัน
@@ -85,25 +85,27 @@ def post_to_groups():
                     valid_paths = [os.path.abspath(img) for img in IMAGE_FILES if os.path.exists(img)]
                     if valid_paths:
                         file_input.set_input_files(valid_paths)
-                        print(f"กำลังอัปโหลดรูปภาพจำนวน {len(valid_paths)} รูป...")
-                        # รอ 10-15 วินาที ให้รูปทั้ง 2 รูปอัปโหลดเสร็จสมบูรณ์
+                        print(f"กำลังอัปโหลดรูปภาพจำนวน {len(valid_paths)} รูป...", flush=True)
                         time.sleep(random.uniform(10, 15))
                     else:
-                        print("ไม่พบไฟล์รูปภาพที่ระบุ ข้ามไปโพสต์เฉพาะข้อความ...")
+                        print("ไม่พบไฟล์รูปภาพที่ระบุ ข้ามไปโพสต์เฉพาะข้อความ...", flush=True)
 
                 # กดปุ่ม "โพสต์"
-                post_btn = page.locator("div[aria-label='โพสต์'], div[aria-label='Post']").first
-                post_btn.click()
-                print(f"โพสต์สำเร็จ: {url}")
+                post_btn = page.locator("div[role='dialog'] div[aria-label='โพสต์'], div[role='dialog'] div[aria-label='Post']").first
+                post_btn.click(timeout=15000)
+                print(f"✅ โพสต์สำเร็จ: {url}", flush=True)
 
-                # หน่วงเวลาห่างจากโพสต์ถัดไป ~2 นาที (ประมาณ 115-125 วินาที)
-                sleep_time = random.randint(115, 125)
-                print(f"พัก {sleep_time} วินาที (~2 นาที) ก่อนไปกลุ่มถัดไป...\n")
-                time.sleep(sleep_time)
+                # หน่วงเวลาห่างจากโพสต์ถัดไป ~2 นาที
+                if idx < len(target_groups):
+                    sleep_time = random.randint(115, 125)
+                    print(f"พัก {sleep_time} วินาที (~2 นาที) ก่อนไปกลุ่มถัดไป...\n", flush=True)
+                    time.sleep(sleep_time)
 
             except Exception as e:
-                print(f"เกิดข้อผิดพลาดที่กลุ่ม {url}: {e}")
-                time.sleep(30)
+                print(f"❌ เกิดข้อผิดพลาดที่กลุ่ม {url}: {e}", flush=True)
+                # ถ่ายภาพหน้าจอเก็บไว้ดูสาเหตุ
+                page.screenshot(path=f"error_group_{idx}.png")
+                time.sleep(10)
 
         browser.close()
 
