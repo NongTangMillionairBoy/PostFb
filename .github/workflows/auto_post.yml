@@ -2,9 +2,8 @@ name: Facebook Group Auto Poster
 
 on:
   schedule:
-    # ตั้งเวลาให้รันอัตโนมัติทุกๆ 2 ชั่วโมง
     - cron: '0 */2 * * *'
-  workflow_dispatch:      # ปุ่มกดสั่งรันด้วยตัวเอง
+  workflow_dispatch:
 
 jobs:
   run-bot:
@@ -25,4 +24,12 @@ jobs:
           playwright install-deps
 
       - name: รันบอทโพสต์กลุ่ม
-        run: python fb_poster.py
+        run: python -u fb_poster.py
+
+      - name: บันทึกภาพหน้าจอหากเกิดข้อผิดพลาด
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-screenshots
+          path: error_*.png
+          if-no-files-found: ignore
