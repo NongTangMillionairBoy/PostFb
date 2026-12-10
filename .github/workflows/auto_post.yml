@@ -1,0 +1,28 @@
+name: Facebook Group Auto Poster
+
+on:
+  schedule:
+    # ตั้งเวลาให้รันอัตโนมัติทุกๆ 2 ชั่วโมง
+    - cron: '0 */2 * * *'
+  workflow_dispatch:      # ปุ่มกดสั่งรันด้วยตัวเอง
+
+jobs:
+  run-bot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: ดึงโค้ดจาก Repository
+        uses: actions/checkout@v4
+
+      - name: ตั้งค่า Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: ติดตั้ง Playwright และ Chromium
+        run: |
+          pip install playwright
+          playwright install chromium
+          playwright install-deps
+
+      - name: รันบอทโพสต์กลุ่ม
+        run: python fb_poster.py
