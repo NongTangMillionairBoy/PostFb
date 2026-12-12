@@ -34,7 +34,7 @@ GROUP_URLS = [
 
 POST_MESSAGE = """ลิ้งค์หน้าโปรไฟล์หรือแสกน Qr เลยนะครับ"""
 IMAGE_FILES = ["pic1.jpg", "pic2.jpg"]
-POSTS_PER_RUN = 17
+POSTS_PER_RUN = 10
 
 FB_EMAIL = os.environ.get("FB_EMAIL", "")
 FB_PASS = os.environ.get("FB_PASS", "")
@@ -83,123 +83,38 @@ def save_cookies(context, cookie_file="cookies.json"):
         json.dump(cookies, f, ensure_ascii=False, indent=2)
     print("💾 อัปเดตไฟล์ cookies.json ใหม่เรียบร้อย!", flush=True)
 
+def is_logged_in(context):
+    # เช็กจาก cookie ที่ชื่อ c_user (ถ้าล็อกอินสำเร็จ Facebook จะสร้างตัวนี้เสมอ)
+    cookies = context.cookies()
+    return any(c["name"] == "c_user" and c["value"] for c in cookies)
+
 def ensure_logged_in(page, context):
     print("🔍 กำลังตรวจสอบสถานะการล็อกอิน...", flush=True)
     page.goto("https://www.facebook.com/", wait_until="domcontentloaded", timeout=60000)
     time.sleep(5)
 
-    if page.locator("input[name='email']").count() > 0 or "login" in page.url:
-        print("🔄 Cookies หมดอายุหรือหลุด กำลังทำ Auto-Login ด้วย 2FA...", flush=True)
+    # หาช่องกรอกอีเมลทั้งแบบเก่าและแบบใหม่
+    email_box = page.locator("input[name='email'], input[placeholder*='Email'], input[aria-label*='Email'], input[type='text']").first
+    pass_box = page.locator("input[name='pass'], input[placeholder*='Password'], input[aria-label*='Password'], input[type='password']").first
+
+    if not is_logged_in(context) or pass_box.count() > 0:
+        print("🔄 ยังไม่ได้ล็อกอิน กำลังทำ Auto-Login ด้วย 2FA...", flush=True)
         if not FB_EMAIL or not FB_PASS:
             raise Exception("❌ ไม่พบ FB_EMAIL หรือ FB_PASS ใน GitHub Secrets!")
 
-        # กรอกอีเมลและรหัสผ่าน แล้วกด Enter
-        page.locator("input[name='email']").first.fill(FB_EMAIL)
+        # พิมพ์อีเมลและรหัสผ่านทีละตัวอักษรให้เหมือนคนพิมพ์
+        email_box.click()
+        time.sleep(0.5)
+        email_box.fill("")
+        page.keyboard.type(FB_EMAIL, delay=50)
         time.sleep(1)
-        pass_input = page.locator("input[name='pass']").first
-        pass_input.fill(FB_PASS)
+
+        pass_box.click()
+        time.sleep(0.5)
+        pass_box.fill("")
+        page.keyboard.type(FB_PASS, delay=50)
         time.sleep(1)
-        pass_input.press("Enter")
-        
-        print("⏳ กดเข้าสู่ระบบแล้ว รอหน้าตรวจสอบ 2FA...", flush=True)
-        time.sleep(10)
 
-        # เช็กว่าถามหารหัส 2FA หรือไม่
-        if page.locator("input[name='approvals_code'], input[type='text']").count() > 0 and FB_2FA:
-            otp_code = generate_totp(FB_2FA)
-            print(f"🔐 กำลังกรอกรหัส 2FA: {otp_code}", flush=True)
-            
-            code_input = page.locator("input[name='approvals_code'], input[type='text']").first
-            code_input.fill(otp_code)
-            time.sleep(1)
-            code_input.press("Enter")
-            time.sleep(10)
-
-            try:
-                continue_btn = page.locator(
-                    "button:has-text('ดำเนินการต่อ'), button:has-text('Continue'), "
-                    "div[role='button']:has-text('ดำเนินการต่อ'), div[role='button']:has-text('Continue'), "
-                    "div[role='button']:has-text('เชื่อถืออุปกรณ์นี้'), div[role='button']:has-text('Trust this device')"
-                ).first
-                if continue_btn.is_visible(timeout=5000):
-                    continue_btn.click()
-                    time.sleep(6)
-            except:
-                pass
-
-        if page.locator("input[name='email']").count() > 0:
-            page.screenshot(path="error_login_failed.png")
-            raise Exception("❌ Auto-Login ไม่สำเร็จ (ดูรูป error_login_failed.png)")
-
-        print("✅ Auto-Login สำเร็จ!", flush=True)
-        save_cookies(context)
-    else:
-        print("✅ Cookies ยังใช้งานได้ปกติ!", flush=True)
-
-# ==========================================
-# ส่วนการทำงานหลักของบอท
-# ==========================================
-def post_to_groups():
-    target_groups = random.sample(GROUP_URLS, min(POSTS_PER_RUN, len(GROUP_URLS)))
-
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            viewport={"width": 1280, "height": 800},
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        )
-        
-        load_cookies(context)
-        page = context.new_page()
-
-        ensure_logged_in(page, context)
-
-        for idx, url in enumerate(target_groups, 1):
-            try:
-                print(f"[{idx}/{len(target_groups)}] กำลังเข้าไปที่กลุ่ม: {url}", flush=True)
-                page.goto(url, wait_until="domcontentloaded", timeout=60000)
-                time.sleep(random.uniform(5, 8))
-
-                post_box = page.locator(
-                    "span:has-text('เขียนอะไรบางอย่าง'), "
-                    "span:has-text('Write something'), "
-                    "span:has-text('คุณกำลังคิดอะไรอยู่'), "
-                    "span:has-text('What\\'s on your mind'), "
-                    "span:has-text('สร้างโพสต์สาธารณะ'), "
-                    "span:has-text('Create a public post')"
-                ).first
-                post_box.click(timeout=15000)
-                time.sleep(random.uniform(3, 5))
-
-                page.keyboard.type(POST_MESSAGE, delay=random.randint(50, 100))
-                time.sleep(random.uniform(2, 4))
-
-                if IMAGE_FILES:
-                    file_input = page.locator("div[role='dialog'] input[type='file']").first
-                    valid_paths = [os.path.abspath(img) for img in IMAGE_FILES if os.path.exists(img)]
-                    if valid_paths:
-                        file_input.set_input_files(valid_paths)
-                        print(f"กำลังอัปโหลดรูปภาพจำนวน {len(valid_paths)} รูป...", flush=True)
-                        time.sleep(random.uniform(10, 15))
-                    else:
-                        print("ไม่พบไฟล์รูปภาพที่ระบุ ข้ามไปโพสต์เฉพาะข้อความ...", flush=True)
-
-                post_btn = page.locator("div[role='dialog'] div[aria-label='โพสต์'], div[role='dialog'] div[aria-label='Post']").first
-                post_btn.click(timeout=15000)
-                print(f"✅ โพสต์สำเร็จ: {url}", flush=True)
-
-                if idx < len(target_groups):
-                    sleep_time = random.randint(115, 125)
-                    print(f"พัก {sleep_time} วินาที (~2 นาที) ก่อนไปกลุ่มถัดไป...\n", flush=True)
-                    time.sleep(sleep_time)
-
-            except Exception as e:
-                print(f"❌ เกิดข้อผิดพลาดที่กลุ่ม {url}: {e}", flush=True)
-                page.screenshot(path=f"error_group_{idx}.png")
-                time.sleep(10)
-
-        save_cookies(context)
-        browser.close()
-
-if __name__ == "__main__":
-    post_to_groups()
+        # กดปุ่ม Log in หรือกด Enter
+        login_btn = page.locator("button[name='login'], div[role='button']:has-text('Log in'), button:has-text('Log in'), div[role='button']:has-text('เข้าสู่ระบบ')").first
+        if login
