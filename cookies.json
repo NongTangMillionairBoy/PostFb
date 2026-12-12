@@ -1,1 +1,72 @@
-[]
+[
+  {
+    "name": "datr",
+    "value": "U8Yca0uv5C7FUAViHWjveiJp",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1831607891.586442,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "None"
+  },
+  {
+    "name": "sb",
+    "value": "U8Ycaxug4zlqOO80vJlYvx3L",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1831607891.58656,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "None"
+  },
+  {
+    "name": "wd",
+    "value": "1280x800",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1797653219,
+    "httpOnly": false,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "timestamp",
+    "value": "179704700903988",
+    "domain": "meta-api.arkoselabs.com",
+    "path": "/",
+    "expires": -1,
+    "httpOnly": false,
+    "secure": true,
+    "sameSite": "None"
+  },
+  {
+    "name": "ps_l",
+    "value": "1",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1831608192.94683,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "Lax"
+  },
+  {
+    "name": "ps_n",
+    "value": "1",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1831608192.946897,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "None"
+  },
+  {
+    "name": "fr",
+    "value": "0tamYGC3J2SEQePCV..BrHMZT..AAA.0.0.BrHMhi.AWfOghFpZ3oiGv89vIw6EEsyo8E",
+    "domain": ".facebook.com",
+    "path": "/",
+    "expires": 1804824418.933425,
+    "httpOnly": true,
+    "secure": true,
+    "sameSite": "None"
+  }
+]
