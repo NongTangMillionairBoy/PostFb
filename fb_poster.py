@@ -30,7 +30,7 @@ GROUP_URLS = [
 
 POST_MESSAGE = """ลิ้งค์หน้าโปรไฟล์หรือแสกน Qr เลยนะครับ"""
 IMAGE_FILES = ["pic1.jpg", "pic2.jpg"]
-POSTS_PER_RUN = 10
+POSTS_PER_RUN = 17
 
 # ==========================================
 # ส่วนการทำงานของบอท
