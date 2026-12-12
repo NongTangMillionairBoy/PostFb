@@ -34,9 +34,8 @@ GROUP_URLS = [
 
 POST_MESSAGE = """ลิ้งค์หน้าโปรไฟล์หรือแสกน Qr เลยนะครับ"""
 IMAGE_FILES = ["pic1.jpg", "pic2.jpg"]
-POSTS_PER_RUN = 10
+POSTS_PER_RUN = 17
 
-# ดึงข้อมูลล็อกอินจาก GitHub Secrets (ไม่ต้องแก้ตรงนี้)
 FB_EMAIL = os.environ.get("FB_EMAIL", "")
 FB_PASS = os.environ.get("FB_PASS", "")
 FB_2FA = os.environ.get("FB_2FA", "")
@@ -94,14 +93,18 @@ def ensure_logged_in(page, context):
         if not FB_EMAIL or not FB_PASS:
             raise Exception("❌ ไม่พบ FB_EMAIL หรือ FB_PASS ใน GitHub Secrets!")
 
-        page.locator("input[name='email']").fill(FB_EMAIL)
+        # กรอกอีเมลและรหัสผ่าน แล้วกด Enter
+        page.locator("input[name='email']").first.fill(FB_EMAIL)
         time.sleep(1)
-        page.locator("input[name='pass']").fill(FB_PASS)
+        pass_input = page.locator("input[name='pass']").first
+        pass_input.fill(FB_PASS)
         time.sleep(1)
-        page.locator("button[name='login']").click()
+        pass_input.press("Enter")
+        
         print("⏳ กดเข้าสู่ระบบแล้ว รอหน้าตรวจสอบ 2FA...", flush=True)
-        time.sleep(8)
+        time.sleep(10)
 
+        # เช็กว่าถามหารหัส 2FA หรือไม่
         if page.locator("input[name='approvals_code'], input[type='text']").count() > 0 and FB_2FA:
             otp_code = generate_totp(FB_2FA)
             print(f"🔐 กำลังกรอกรหัส 2FA: {otp_code}", flush=True)
@@ -109,8 +112,8 @@ def ensure_logged_in(page, context):
             code_input = page.locator("input[name='approvals_code'], input[type='text']").first
             code_input.fill(otp_code)
             time.sleep(1)
-            page.keyboard.press("Enter")
-            time.sleep(8)
+            code_input.press("Enter")
+            time.sleep(10)
 
             try:
                 continue_btn = page.locator(
@@ -149,7 +152,6 @@ def post_to_groups():
         load_cookies(context)
         page = context.new_page()
 
-        # เช็กสถานะล็อกอินก่อนเริ่มโพสต์ (ถ้าหลุดจะล็อกอินใหม่ให้อัตโนมัติ)
         ensure_logged_in(page, context)
 
         for idx, url in enumerate(target_groups, 1):
@@ -158,7 +160,6 @@ def post_to_groups():
                 page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 time.sleep(random.uniform(5, 8))
 
-                # คลิกช่อง "เขียนอะไรบางอย่าง..." (รองรับทั้งไทยและอังกฤษหลายรูปแบบ)
                 post_box = page.locator(
                     "span:has-text('เขียนอะไรบางอย่าง'), "
                     "span:has-text('Write something'), "
@@ -170,11 +171,9 @@ def post_to_groups():
                 post_box.click(timeout=15000)
                 time.sleep(random.uniform(3, 5))
 
-                # พิมพ์ข้อความ
                 page.keyboard.type(POST_MESSAGE, delay=random.randint(50, 100))
                 time.sleep(random.uniform(2, 4))
 
-                # อัปโหลดรูปภาพทั้ง 2 รูปพร้อมกัน
                 if IMAGE_FILES:
                     file_input = page.locator("div[role='dialog'] input[type='file']").first
                     valid_paths = [os.path.abspath(img) for img in IMAGE_FILES if os.path.exists(img)]
@@ -185,12 +184,10 @@ def post_to_groups():
                     else:
                         print("ไม่พบไฟล์รูปภาพที่ระบุ ข้ามไปโพสต์เฉพาะข้อความ...", flush=True)
 
-                # กดปุ่ม "โพสต์"
                 post_btn = page.locator("div[role='dialog'] div[aria-label='โพสต์'], div[role='dialog'] div[aria-label='Post']").first
                 post_btn.click(timeout=15000)
                 print(f"✅ โพสต์สำเร็จ: {url}", flush=True)
 
-                # หน่วงเวลาห่างจากโพสต์ถัดไป ~2 นาที
                 if idx < len(target_groups):
                     sleep_time = random.randint(115, 125)
                     print(f"พัก {sleep_time} วินาที (~2 นาที) ก่อนไปกลุ่มถัดไป...\n", flush=True)
@@ -201,7 +198,6 @@ def post_to_groups():
                 page.screenshot(path=f"error_group_{idx}.png")
                 time.sleep(10)
 
-        # บันทึก cookies ล่าสุดก่อนปิดเบราว์เซอร์
         save_cookies(context)
         browser.close()
 
