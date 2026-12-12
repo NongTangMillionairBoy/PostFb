@@ -24,7 +24,20 @@ jobs:
           playwright install-deps
 
       - name: รันบอทโพสต์กลุ่ม
+        env:
+          FB_EMAIL: ${{ secrets.FB_EMAIL }}
+          FB_PASS: ${{ secrets.FB_PASS }}
+          FB_2FA: ${{ secrets.FB_2FA }}
         run: python -u fb_poster.py
+
+      - name: อัปเดต cookies.json ลง Repository อัตโนมัติ
+        if: always()
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add cookies.json
+          git commit -m "Auto-update cookies" || exit 0
+          git push
 
       - name: บันทึกภาพหน้าจอหากเกิดข้อผิดพลาด
         if: always()
