@@ -24,6 +24,8 @@ jobs:
           playwright install-deps
 
       - name: รันบอทโพสต์กลุ่ม
+        env:
+          FB_COOKIES: ${{ secrets.FB_COOKIES }}
         run: python -u fb_poster.py
 
       - name: บันทึกภาพหน้าจอหากเกิดข้อผิดพลาด
