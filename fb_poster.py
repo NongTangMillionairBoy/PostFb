@@ -36,7 +36,7 @@ POSTS_PER_RUN = 17
 # ส่วนการทำงานของบอท
 # ==========================================
 
-def load_cookies(context, cookie_file="cookies.json"):
+def load_cookies(context, cookie_file="FB_COOKIES"):
     with open(cookie_file, "r", encoding="utf-8") as f:
         cookies = json.load(f)
         for c in cookies:
