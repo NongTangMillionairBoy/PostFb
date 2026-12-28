@@ -36,13 +36,16 @@ POSTS_PER_RUN = 17
 # ส่วนการทำงานของบอท
 # ==========================================
 
-def load_cookies(context, cookie_file="FB_COOKIES"):
-    with open(cookie_file, "r", encoding="utf-8") as f:
-        cookies = json.load(f)
-        for c in cookies:
-            if "sameSite" in c and c["sameSite"] not in ["Strict", "Lax", "None"]:
-                c["sameSite"] = "Lax"
-        context.add_cookies(cookies)
+def load_cookies(context):
+    # ดึง Cookies จาก GitHub Secrets (Environment Variable: FB_COOKIES)
+    raw_cookies = os.environ.get("FB_COOKIES", "").strip()
+    if not raw_cookies:
+        raise Exception("❌ ไม่พบข้อมูลใน Secret ชื่อ FB_COOKIES")
+    cookies = json.loads(raw_cookies)
+    for c in cookies:
+        if "sameSite" in c and c["sameSite"] not in ["Strict", "Lax", "None"]:
+            c["sameSite"] = "Lax"
+    context.add_cookies(cookies)
 
 def post_to_groups():
     target_groups = random.sample(GROUP_URLS, min(POSTS_PER_RUN, len(GROUP_URLS)))
@@ -63,7 +66,6 @@ def post_to_groups():
                 page.goto(url, wait_until="domcontentloaded", timeout=60000)
                 time.sleep(random.uniform(5, 8))
 
-                # คลิกช่อง "เขียนอะไรบางอย่าง..." (รองรับทั้งกลุ่มทั่วไปและกลุ่มซื้อ-ขาย)
                 post_box = page.locator(
                     "span:has-text('เขียนอะไรบางอย่าง'), "
                     "span:has-text('Write something'), "
@@ -77,11 +79,9 @@ def post_to_groups():
                 post_box.click(timeout=15000)
                 time.sleep(random.uniform(3, 5))
 
-                # พิมพ์ข้อความ
                 page.keyboard.type(POST_MESSAGE, delay=random.randint(50, 100))
                 time.sleep(random.uniform(2, 4))
 
-                # อัปโหลดรูปภาพทั้ง 2 รูปพร้อมกัน
                 if IMAGE_FILES:
                     file_input = page.locator("div[role='dialog'] input[type='file']").first
                     valid_paths = [os.path.abspath(img) for img in IMAGE_FILES if os.path.exists(img)]
@@ -92,12 +92,10 @@ def post_to_groups():
                     else:
                         print("ไม่พบไฟล์รูปภาพที่ระบุ ข้ามไปโพสต์เฉพาะข้อความ...", flush=True)
 
-                # กดปุ่ม "โพสต์"
                 post_btn = page.locator("div[role='dialog'] div[aria-label='โพสต์'], div[role='dialog'] div[aria-label='Post']").first
                 post_btn.click(timeout=15000)
                 print(f"✅ โพสต์สำเร็จ: {url}", flush=True)
 
-                # หน่วงเวลาห่างจากโพสต์ถัดไป ~2 นาที
                 if idx < len(target_groups):
                     sleep_time = random.randint(115, 125)
                     print(f"พัก {sleep_time} วินาที (~2 นาที) ก่อนไปกลุ่มถัดไป...\n", flush=True)
